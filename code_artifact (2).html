@@ -1,0 +1,1516 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>নভোবাজার - স্মার্ট অনলাইন শপিং অ্যাপ</title>
+  <meta name="theme-color" content="#f85606" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link id="pwa-manifest" rel="manifest" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    window.__firebaseSDK = {
+      initializeApp,
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      collection,
+      onSnapshot
+    };
+  </script>
+  <style>
+    * {
+      font-family: 'Hind Siliguri', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #f3f4f6;
+      user-select: none;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .daraz-orange {
+      background-color: #f85606;
+    }
+    .daraz-text {
+      color: #f85606;
+    }
+  </style>
+</head>
+<body class="flex justify-center min-h-screen bg-gray-200">
+
+  <!-- মোবাইল অ্যাপ কন্টেইনার -->
+  <div class="w-full max-w-md bg-gray-50 min-h-screen flex flex-col relative shadow-2xl pb-20">
+
+    <!-- টপ অ্যাপ বার -->
+    <header class="daraz-orange text-white sticky top-0 z-40 px-3 pt-3 pb-2.5 shadow-md">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+          <div class="bg-white text-[#f85606] w-8 h-8 rounded-xl flex items-center justify-center font-bold text-lg shadow">
+            <i class="fa-solid fa-bag-shopping"></i>
+          </div>
+          <div>
+            <h1 class="font-bold text-lg leading-none tracking-tight">নভোবাজার</h1>
+            <span class="text-[10px] opacity-90">সুপার ফাস্ট ডেলিভারি</span>
+          </div>
+        </div>
+
+        <!-- অ্যাপ ইনস্টল বাটন (সব ব্রাউজারের জন্য সহজ অ্যাক্সেস) -->
+        <button id="installAppBtn" onclick="triggerInstallApp()" class="bg-white text-[#f85606] text-xs font-bold px-3 py-1.5 rounded-full shadow flex items-center gap-1.5 active:scale-95 transition">
+          <i class="fa-solid fa-download"></i> ইনস্টল
+        </button>
+      </div>
+
+      <!-- সার্চ বার -->
+      <div class="relative">
+        <input type="text" id="searchInput" placeholder="পণ্য খুঁজুন (যেমন: ঘড়ি, জুতা, হেডফোন)..." 
+          class="w-full bg-white text-gray-800 text-sm rounded-full py-2 pl-4 pr-10 focus:outline-none shadow-inner" />
+        <i class="fa-solid fa-magnifying-glass absolute right-3.5 top-2.5 text-gray-400 text-sm"></i>
+      </div>
+    </header>
+
+    <!-- ১. হোম ট্যাব ভিউ -->
+    <main id="view-home" class="app-view p-3 space-y-4">
+      
+      <!-- ডায়নামিক স্লাইডার ব্যানার -->
+      <div id="heroBanner" class="bg-gradient-to-r from-[#f85606] via-[#ff6a00] to-[#ff9500] rounded-2xl p-4 text-white flex items-center justify-between shadow-md relative overflow-hidden transition-all duration-500">
+        <div class="z-10 space-y-1">
+          <span id="bannerBadge" class="bg-white/20 text-[10px] font-semibold px-2.5 py-0.5 rounded-full uppercase tracking-wider">সুপার ফ্ল্যাশ সেল</span>
+          <h2 id="bannerTitle" class="text-xl font-bold leading-tight">সব পণ্যে ৫০% পর্যন্ত ছাড়!</h2>
+          <p id="bannerSub" class="text-xs opacity-95">ভাউচার কোড: SAVE100 ব্যবহার করুন</p>
+        </div>
+        <div class="text-5xl opacity-25 rotate-12">
+          <i id="bannerIcon" class="fa-solid fa-bolt"></i>
+        </div>
+      </div>
+
+      <!-- লাইভ ফ্ল্যাশ সেল কাউন্টডাউন বার -->
+      <div class="bg-white p-3 rounded-2xl shadow-sm border border-orange-100 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded animate-pulse">LIVE</span>
+          <span class="font-bold text-gray-800 text-xs">ফ্ল্যাশ ডিল শেষ হতে বাকি:</span>
+        </div>
+        <div class="flex items-center gap-1 text-xs font-bold text-white">
+          <span id="timerH" class="bg-gray-900 px-1.5 py-0.5 rounded">05</span>:
+          <span id="timerM" class="bg-gray-900 px-1.5 py-0.5 rounded">42</span>:
+          <span id="timerS" class="bg-[#f85606] px-1.5 py-0.5 rounded">19</span>
+        </div>
+      </div>
+
+      <!-- ক্যাটাগরি স্লাইডার -->
+      <div>
+        <div class="flex justify-between items-center mb-2">
+          <h3 class="font-bold text-gray-800 text-sm">ক্যাটাগরি</h3>
+        </div>
+        <div id="categoryList" class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+          <!-- জাভাস্ক্রিপ্ট দিয়ে ক্যাটাগরি লোড হবে -->
+        </div>
+      </div>
+
+      <!-- প্রোডাক্ট গ্রিড ও ডায়নামিক সর্টিং -->
+      <div>
+        <div class="flex justify-between items-center mb-2.5">
+          <h3 class="font-bold text-gray-800 text-sm flex items-center gap-1.5">
+            <i class="fa-solid fa-fire daraz-text"></i> জনপ্রিয় পণ্যসমূহ
+          </h3>
+          <div class="flex items-center gap-2">
+            <select id="sortSelect" onchange="renderProducts()" class="text-[11px] bg-white border border-gray-200 rounded-lg px-2 py-1 text-gray-700 font-semibold focus:outline-none">
+              <option value="default">সাজান: ডিফল্ট</option>
+              <option value="low">দাম: কম থেকে বেশি</option>
+              <option value="high">দাম: বেশি থেকে কম</option>
+            </select>
+            <span id="productCount" class="text-[11px] text-gray-500 font-medium">৬টি</span>
+          </div>
+        </div>
+        <div id="productGrid" class="grid grid-cols-2 gap-2.5">
+          <!-- জাভাস্ক্রিপ্ট দিয়ে প্রোডাক্ট কার্ড লোড হবে -->
+        </div>
+      </div>
+    </main>
+
+    <!-- ২. কার্ট (Cart) ট্যাব ভিউ -->
+    <main id="view-cart" class="app-view hidden p-3 space-y-3">
+      <h2 class="font-bold text-gray-800 text-base border-b pb-2">আপনার শপিং কার্ট</h2>
+      <div id="cartItemsContainer" class="space-y-2.5"></div>
+      
+      <!-- চেকআউট সামারি ও প্রোমো কোড -->
+      <div id="cartSummary" class="hidden bg-white p-3.5 rounded-2xl shadow-sm border border-gray-100 space-y-3 mt-4">
+        <div class="flex gap-2">
+          <input type="text" id="promoInput" placeholder="ভাউচার কোড (যেমন: SAVE100)" class="flex-1 text-xs border rounded-xl px-3 py-2 bg-gray-50 uppercase focus:outline-none focus:border-[#f85606]" />
+          <button type="button" onclick="applyPromoCode()" class="bg-gray-900 text-white text-xs font-bold px-3.5 py-2 rounded-xl active:scale-95 transition">প্রয়োগ</button>
+        </div>
+
+        <div class="flex justify-between text-sm text-gray-600">
+          <span>সাবটোটাল:</span>
+          <span id="cartSubtotal" class="font-semibold">৳ ০</span>
+        </div>
+        <div id="discountRow" class="hidden flex justify-between text-sm text-green-600">
+          <span>ভাউচার ছাড়:</span>
+          <span id="cartDiscount" class="font-semibold">- ৳ ০</span>
+        </div>
+        <div class="flex justify-between text-sm text-gray-600">
+          <span>ডেলিভারি চার্জ:</span>
+          <span class="font-semibold text-gray-800">৳ ৬০</span>
+        </div>
+        <div class="flex justify-between text-base font-bold text-gray-800 border-t pt-2">
+          <span>সর্বমোট:</span>
+          <span id="cartTotal" class="daraz-text">৳ ০</span>
+        </div>
+
+        <!-- কাস্টমারের ঠিকানা ফর্ম -->
+        <form id="checkoutForm" class="space-y-2.5 pt-2">
+          <input type="text" id="custName" placeholder="আপনার পূর্ণ নাম" required class="w-full text-sm border rounded-xl p-2.5 bg-gray-50 focus:outline-none focus:border-[#f85606]" />
+          <input type="tel" id="custPhone" placeholder="মোবাইল নম্বর (017XXXXXXXX)" required class="w-full text-sm border rounded-xl p-2.5 bg-gray-50 focus:outline-none focus:border-[#f85606]" />
+          <textarea id="custAddress" rows="2" placeholder="বিস্তারিত ডেলিভারি ঠিকানা..." required class="w-full text-sm border rounded-xl p-2.5 bg-gray-50 focus:outline-none focus:border-[#f85606]"></textarea>
+          <button type="submit" class="w-full daraz-orange text-white font-bold py-3 rounded-xl shadow-md active:scale-95 transition">
+            অর্ডার কনফার্ম করুন (Cash on Delivery)
+          </button>
+        </form>
+      </div>
+    </main>
+
+    <!-- ৩. অর্ডার হিস্ট্রি ও লাইভ ট্র্যাকিং ট্যাব ভিউ -->
+    <main id="view-orders" class="app-view hidden p-3 space-y-3">
+      <h2 class="font-bold text-gray-800 text-base border-b pb-2">আমার অর্ডার ও লাইভ ট্র্যাকিং</h2>
+      <div id="ordersContainer" class="space-y-3"></div>
+    </main>
+
+    <!-- ৪. অ্যাকাউন্ট, উইশলিস্ট ও অ্যাডমিন অ্যাক্সেস ভিউ -->
+    <main id="view-account" class="app-view hidden p-3 space-y-4">
+      <div class="bg-gradient-to-r from-gray-900 to-gray-800 p-4 rounded-2xl shadow-md flex items-center justify-between text-white">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-full daraz-orange text-white flex items-center justify-center text-xl font-bold shadow">
+            <i class="fa-solid fa-user"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base">প্রিয় ক্রেতা</h3>
+            <p class="text-[11px] text-gray-300">প্রিমিয়াম মেম্বার • ক্যাশ অন ডেলিভারি</p>
+          </div>
+        </div>
+        <button onclick="openAdminPanel()" class="bg-white/15 hover:bg-white/25 text-white text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-shield-halved"></i> অ্যাডমিন
+        </button>
+      </div>
+
+      <!-- কাস্টমার ড্যাশবোর্ড পরিসংখ্যান -->
+      <div class="grid grid-cols-3 gap-2.5 text-center">
+        <div onclick="switchTab('orders')" class="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 cursor-pointer">
+          <p id="statOrderCount" class="text-lg font-bold daraz-text">০</p>
+          <p class="text-[11px] text-gray-500 font-medium">মোট অর্ডার</p>
+        </div>
+        <div class="bg-white p-3 rounded-2xl shadow-sm border border-gray-100">
+          <p id="statWishCount" class="text-lg font-bold text-pink-600">০</p>
+          <p class="text-[11px] text-gray-500 font-medium">পছন্দের পণ্য</p>
+        </div>
+        <div onclick="switchTab('cart')" class="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 cursor-pointer">
+          <p id="statCartCount" class="text-lg font-bold text-gray-800">০</p>
+          <p class="text-[11px] text-gray-500 font-medium">কার্টে আছে</p>
+        </div>
+      </div>
+
+      <!-- পছন্দের তালিকা (Wishlist) -->
+      <div class="space-y-2.5">
+        <h3 class="font-bold text-gray-800 text-sm flex items-center gap-1.5">
+          <i class="fa-solid fa-heart text-pink-500"></i> আমার পছন্দের তালিকা (Wishlist)
+        </h3>
+        <div id="wishlistContainer" class="space-y-2"></div>
+      </div>
+
+      <!-- কাস্টমার সাপোর্ট ও সরাসরি যোগাযোগ (কল, WhatsApp ও ইমেইল) -->
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="font-bold text-gray-800 text-sm flex items-center gap-1.5">
+              <i class="fa-solid fa-headset daraz-text"></i> সরাসরি সাপোর্টে নক করুন
+            </h3>
+            <p class="text-[11px] text-gray-500">অর্ডার বা যেকোনো প্রয়োজনে সরাসরি যোগাযোগ করুন</p>
+          </div>
+          <span class="bg-green-100 text-green-700 text-[10px] font-bold px-2 py-0.5 rounded-full">২৪/৭ সক্রিয়</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 pt-1">
+          <a id="supportPhoneLink" href="tel:+8801310289829" class="flex flex-col items-center justify-center gap-1 bg-blue-50 hover:bg-blue-100 text-blue-700 py-3 rounded-2xl border border-blue-100 transition active:scale-95">
+            <i class="fa-solid fa-phone-volume text-lg"></i>
+            <span class="text-xs font-bold">ফোন কল</span>
+          </a>
+
+          <a id="supportWhatsappLink" href="https://wa.me/8801310289829?text=%E0%A6%86%E0%A6%B8%E0%A6%B8%E0%A6%BE%E0%A6%B2%E0%A6%BE%E0%A6%AE%E0%A7%81%20%E0%A6%86%E0%A6%B2%E0%A6%BE%E0%A6%87%E0%A6%95%E0%A7%81%E0%A6%AE%2C%20%E0%A6%86%E0%A6%AE%E0%A6%BF%20%E0%A6%85%E0%A6%B0%E0%A7%8D%E0%A6%A1%E0%A6%BE%E0%A6%B0%20%E0%A6%B8%E0%A6%82%E0%A6%95%E0%A7%8D%E0%A6%B0%E0%A6%BE%E0%A6%A8%E0%A7%8D%E0%A6%A4%20%E0%A6%B8%E0%A6%BE%E0%A6%B9%E0%A6%BE%E0%A6%AF%E0%A7%8D%E0%A6%AF%20%E0%A6%9A%E0%A6%BE%E0%A6%87%E0%A5%A4" target="_blank" rel="noopener noreferrer" class="flex flex-col items-center justify-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 py-3 rounded-2xl border border-emerald-100 transition active:scale-95">
+            <i class="fa-brands fa-whatsapp text-xl"></i>
+            <span class="text-xs font-bold">WhatsApp</span>
+          </a>
+
+          <a id="supportEmailLink" href="mailto:shareasobuj9829@gmail.com?subject=%E0%A6%95%E0%A6%BE%E0%A6%B8%E0%A7%8D%E0%A6%9F%E0%A6%AE%E0%A6%BE%E0%A6%B0%20%E0%A6%B8%E0%A6%BE%E0%A6%AA%E0%A7%8B%E0%A6%B0%E0%A7%8D%E0%A6%9F" class="flex flex-col items-center justify-center gap-1 bg-orange-50 hover:bg-orange-100 daraz-text py-3 rounded-2xl border border-orange-100 transition active:scale-95">
+            <i class="fa-solid fa-envelope text-lg"></i>
+            <span class="text-xs font-bold">ইমেইল</span>
+          </a>
+        </div>
+
+        <div class="text-[11px] text-gray-500 bg-gray-50 p-2.5 rounded-xl space-y-0.5 border border-gray-100">
+          <p><b>মোবাইল:</b> <span id="displaySupportPhone">+8801310289829</span></p>
+          <p><b>WhatsApp:</b> <span id="displaySupportWhatsapp">+8801310289829</span></p>
+          <p><b>ইমেইল:</b> <span id="displaySupportEmail">shareasobuj9829@gmail.com</span></p>
+        </div>
+      </div>
+    </main>
+
+    <!-- ৫. অ্যাডমিন প্যানেল ভিউ -->
+    <main id="view-admin" class="app-view hidden p-3 space-y-4">
+      <div class="flex justify-between items-center border-b pb-2">
+        <div>
+          <h2 class="font-bold text-gray-800 text-base flex items-center gap-1.5">
+            <i class="fa-solid fa-gauge-high daraz-text"></i> অ্যাডমিন ড্যাশবোর্ড
+          </h2>
+          <p id="loggedAdminInfo" class="text-[11px] text-gray-500">লগইনকৃত অ্যাডমিন</p>
+        </div>
+        <button onclick="logoutAdmin()" class="text-xs bg-red-100 text-red-600 px-3 py-1 rounded-full font-bold">লগআউট</button>
+      </div>
+
+      <!-- কাস্টমার অর্ডার ম্যানেজমেন্ট -->
+      <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-gray-100 space-y-2.5">
+        <h3 class="font-bold text-sm text-gray-800 flex items-center gap-1.5">
+          <i class="fa-solid fa-truck-fast daraz-text"></i> কাস্টমার অর্ডার ম্যানেজমেন্ট
+        </h3>
+        <div id="adminOrdersList" class="space-y-2 max-h-60 overflow-y-auto"></div>
+      </div>
+
+      <!-- সাপোর্ট যোগাযোগ তথ্য সেটিংস (ফোন, WhatsApp ও ইমেইল) -->
+      <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-gray-100 space-y-2.5">
+        <h3 class="font-bold text-sm text-gray-800 flex items-center gap-1.5">
+          <i class="fa-solid fa-address-book daraz-text"></i> সাপোর্ট নম্বর ও ইমেইল আপডেট করুন
+        </h3>
+        <form id="contactSettingsForm" class="space-y-2">
+          <input type="tel" id="cfgPhone" placeholder="ফোন নম্বর (যেমন: +8801310289829)" required class="w-full text-xs border rounded-xl p-2.5 bg-gray-50 focus:outline-none focus:border-[#f85606]" />
+          <input type="text" id="cfgWhatsapp" placeholder="WhatsApp নম্বর (যেমন: +8801310289829)" required class="w-full text-xs border rounded-xl p-2.5 bg-gray-50 focus:outline-none focus:border-[#f85606]" />
+          <input type="email" id="cfgEmail" placeholder="সাপোর্ট ইমেইল (যেমন: shareasobuj9829@gmail.com)" required class="w-full text-xs border rounded-xl p-2.5 bg-gray-50 focus:outline-none focus:border-[#f85606]" />
+          <button type="submit" class="w-full bg-gray-900 text-white font-bold py-2 rounded-xl text-xs shadow active:scale-95 transition">
+            যোগাযোগ তথ্য সেভ করুন
+          </button>
+        </form>
+      </div>
+
+      <!-- সব ফোনে লাইভ অর্ডার ও নম্বর সিঙ্ক করার Cloud Config সেটিংস -->
+      <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-orange-200 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-sm text-gray-800 flex items-center gap-1.5">
+            <i class="fa-solid fa-cloud-arrow-up daraz-text"></i> লাইভ ক্লাউড সিঙ্ক (সব ফোনে অর্ডার পাঠাতে)
+          </h3>
+          <span id="cloudStatusBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">লোকাল মোড</span>
+        </div>
+        <p class="text-[11px] text-gray-500 leading-relaxed">
+          GitHub বা যেকোনো ফোন থেকে সব কাস্টমারের অর্ডার নিজের ফোনে পেতে এখানে আপনার Firebase Config JSON পেস্ট করে সেভ করুন।
+        </p>
+        <textarea id="cfgFirebaseJson" rows="3" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"..."}' class="w-full text-[11px] font-mono border rounded-xl p-2 bg-gray-50 focus:outline-none focus:border-[#f85606]"></textarea>
+        <div class="flex gap-2">
+          <button type="button" onclick="saveCustomFirebaseConfig()" class="flex-1 daraz-orange text-white font-bold py-2 rounded-xl text-xs shadow active:scale-95 transition">
+            ক্লাউড চালু করুন
+          </button>
+          <button type="button" onclick="clearCustomFirebaseConfig()" class="bg-gray-100 text-gray-700 font-bold px-3 py-2 rounded-xl text-xs active:scale-95 transition">
+            রিসেট
+          </button>
+        </div>
+
+        <!-- Google Sheets Webhook URL সেটিংস -->
+        <div class="pt-2 border-t border-gray-100 space-y-2">
+          <label class="block text-xs font-bold text-gray-800">
+            <i class="fa-solid fa-table text-emerald-600 mr-1"></i> Google Sheets Webhook URL (অর্ডার শীটে পাঠাতে)
+          </label>
+          <input type="url" id="cfgGoogleSheetUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full text-[11px] font-mono border rounded-xl p-2 bg-gray-50 focus:outline-none focus:border-[#f85606]" />
+          <button type="button" onclick="saveGoogleSheetWebhook()" class="w-full bg-emerald-600 text-white font-bold py-2 rounded-xl text-xs shadow active:scale-95 transition">
+            Google Sheet লিংক সেভ করুন
+          </button>
+        </div>
+      </div>
+
+      <!-- নতুন অ্যাডমিন যুক্ত করার সেকশন -->
+      <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-gray-100 space-y-2.5">
+        <h3 class="font-bold text-sm text-gray-800 flex items-center gap-1.5">
+          <i class="fa-solid fa-user-plus daraz-text"></i> নতুন অ্যাডমিন নিয়োগ দিন
+        </h3>
+        <form id="addAdminForm" class="space-y-2">
+          <div class="grid grid-cols-2 gap-2">
+            <input type="text" id="newAdminName" placeholder="অ্যাডমিনের নাম" required class="w-full text-xs border rounded-xl p-2.5 bg-gray-50 focus:outline-none focus:border-[#f85606]" />
+            <input type="text" id="newAdminUser" placeholder="লগইন আইডি / ফোন" required class="w-full text-xs border rounded-xl p-2.5 bg-gray-50 focus:outline-none focus:border-[#f85606]" />
+          </div>
+          <input type="password" id="newAdminPass" placeholder="তার জন্য নতুন পাসওয়ার্ড তৈরি করুন" required class="w-full text-xs border rounded-xl p-2.5 bg-gray-50 focus:outline-none focus:border-[#f85606]" />
+          <button type="submit" class="w-full bg-gray-900 text-white font-bold py-2 rounded-xl text-xs shadow active:scale-95 transition">
+            নতুন অ্যাডমিন যুক্ত করুন
+          </button>
+        </form>
+        <div id="adminUsersList" class="space-y-1.5 pt-1"></div>
+      </div>
+
+      <!-- নতুন পণ্য যোগ করার ফর্ম -->
+      <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-gray-100 space-y-2.5">
+        <h3 class="font-bold text-sm text-gray-800">+ নতুন পণ্য যোগ করুন</h3>
+        <form id="addProductForm" class="space-y-2">
+          <input type="text" id="newProdName" placeholder="পণ্যের নাম (যেমন: স্মার্ট ঘড়ি)" required class="w-full text-xs border rounded-xl p-2.5 bg-gray-50 focus:outline-none focus:border-[#f85606]" />
+          <div class="grid grid-cols-2 gap-2">
+            <select id="newProdCat" class="text-xs border rounded-xl p-2.5 bg-gray-50 focus:outline-none focus:border-[#f85606]">
+              <option value="ইলেকট্রনিক্স">ইলেকট্রনিক্স</option>
+              <option value="ফ্যাশন">ফ্যাশন</option>
+              <option value="ব্যাগ">ব্যাগ</option>
+              <option value="হোম অ্যাপ্লায়েন্স">হোম অ্যাপ্লায়েন্স</option>
+            </select>
+            <input type="number" id="newProdPrice" placeholder="দাম (৳)" required class="w-full text-xs border rounded-xl p-2.5 bg-gray-50 focus:outline-none focus:border-[#f85606]" />
+          </div>
+          <input type="url" id="newProdImg" placeholder="ছবির লিংক (খালি রাখলে অটো ছবি নেবে)" class="w-full text-xs border rounded-xl p-2.5 bg-gray-50 focus:outline-none focus:border-[#f85606]" />
+          <textarea id="newProdDesc" rows="2" placeholder="পণ্যের সংক্ষিপ্ত বিবরণ..." required class="w-full text-xs border rounded-xl p-2.5 bg-gray-50 focus:outline-none focus:border-[#f85606]"></textarea>
+          <button type="submit" class="w-full daraz-orange text-white font-bold py-2.5 rounded-xl text-xs shadow active:scale-95 transition">
+            পণ্য পাবলিশ করুন
+          </button>
+        </form>
+      </div>
+
+      <!-- বর্তমান পণ্যের তালিকা ও ডিলিট -->
+      <div class="space-y-2">
+        <h3 class="font-bold text-sm text-gray-800">বর্তমান পণ্যসমূহ</h3>
+        <div id="adminProductList" class="space-y-2"></div>
+      </div>
+    </main>
+
+    <!-- অ্যাডমিন প্রথমবার সেটআপ ও লগইন মোডাল -->
+    <div id="adminAuthModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4">
+        <div class="flex justify-between items-center border-b pb-2">
+          <h3 id="authModalTitle" class="font-bold text-gray-800 text-base">অ্যাডমিন লগইন</h3>
+          <button onclick="closeAdminAuthModal()" class="text-gray-400 hover:text-gray-700 text-lg">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <!-- প্রথমবার অ্যাডমিন সেটআপ ফর্ম -->
+        <form id="setupFirstAdminForm" class="hidden space-y-3">
+          <p class="text-xs text-gray-600 bg-orange-50 p-2.5 rounded-xl border border-orange-100">
+            প্রথমবার অ্যাডমিন অ্যাকাউন্ট তৈরি করুন। এই তথ্য দিয়ে পরবর্তীতে লগইন ও নতুন অ্যাডমিন নিয়োগ দিতে পারবেন।
+          </p>
+          <input type="text" id="setupName" placeholder="আপনার নাম (মালিক / প্রধান অ্যাডমিন)" required class="w-full text-sm border rounded-xl p-2.5 bg-gray-50 focus:outline-none focus:border-[#f85606]" />
+          <input type="text" id="setupUser" placeholder="লগইন আইডি বা মোবাইল নম্বর" required class="w-full text-sm border rounded-xl p-2.5 bg-gray-50 focus:outline-none focus:border-[#f85606]" />
+          <input type="password" id="setupPass" placeholder="নিজের পছন্দমতো পাসওয়ার্ড দিন" required class="w-full text-sm border rounded-xl p-2.5 bg-gray-50 focus:outline-none focus:border-[#f85606]" />
+          <button type="submit" class="w-full daraz-orange text-white font-bold py-2.5 rounded-xl text-sm shadow">
+            অ্যাডমিন অ্যাকাউন্ট তৈরি করুন
+          </button>
+        </form>
+
+        <!-- নিয়মিত অ্যাডমিন লগইন ফর্ম -->
+        <form id="adminLoginForm" class="hidden space-y-3">
+          <input type="text" id="loginUser" placeholder="অ্যাডমিন আইডি বা মোবাইল নম্বর" required class="w-full text-sm border rounded-xl p-2.5 bg-gray-50 focus:outline-none focus:border-[#f85606]" />
+          <input type="password" id="loginPass" placeholder="আপনার পাসওয়ার্ড দিন" required class="w-full text-sm border rounded-xl p-2.5 bg-gray-50 focus:outline-none focus:border-[#f85606]" />
+          <button type="submit" class="w-full daraz-orange text-white font-bold py-2.5 rounded-xl text-sm shadow">
+            লগইন করুন
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- সব ব্রাউজারে অ্যাপ ইনস্টল ও ওপেন করার হেল্প মোডাল -->
+    <div id="installHelpModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-3">
+        <div class="flex justify-between items-center border-b pb-2">
+          <h3 class="font-bold text-gray-800 text-base flex items-center gap-1.5">
+            <i class="fa-solid fa-mobile-screen-button daraz-text"></i> অ্যাপ ইনস্টল / যুক্ত করুন
+          </h3>
+          <button onclick="closeInstallHelpModal()" class="text-gray-400 hover:text-gray-700 text-lg">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <p id="installHelpDesc" class="text-xs text-gray-600 leading-relaxed"></p>
+        <div id="externalBrowserAction" class="hidden pt-1">
+          <button type="button" onclick="openInSystemBrowser()" class="w-full bg-gray-900 text-white font-bold py-2.5 rounded-xl text-xs shadow active:scale-95 transition">
+            ডিফল্ট ব্রাউজারে খুলুন
+          </button>
+        </div>
+        <button type="button" onclick="closeInstallHelpModal()" class="w-full daraz-orange text-white font-bold py-2.5 rounded-xl text-xs shadow active:scale-95 transition">
+          ঠিক আছে
+        </button>
+      </div>
+    </div>
+
+    <!-- প্রোডাক্ট ডিটেইলস পপ-আপ মোডাল -->
+    <div id="productModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center">
+      <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-4 space-y-3 animate-slide-up max-h-[85vh] overflow-y-auto">
+        <div class="flex justify-between items-center">
+          <span id="modalCategory" class="text-xs bg-orange-100 daraz-text font-semibold px-2.5 py-0.5 rounded-full">ক্যাটাগরি</span>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-600">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <img id="modalImg" src="" alt="Product" class="w-full h-56 object-cover rounded-2xl bg-gray-100" />
+        <div>
+          <h2 id="modalTitle" class="text-lg font-bold text-gray-800">পণ্যের নাম</h2>
+          <div class="flex items-center gap-2 mt-1">
+            <span id="modalPrice" class="text-2xl font-bold daraz-text">৳ ০</span>
+            <span id="modalOldPrice" class="text-sm text-gray-400 line-through">৳ ০</span>
+          </div>
+          <div class="flex items-center gap-1 text-xs text-yellow-500 mt-1">
+            <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star-half-stroke"></i>
+            <span class="text-gray-500 ml-1">(৪.৮ রেটিং • স্টকে আছে)</span>
+          </div>
+        </div>
+        <p id="modalDesc" class="text-xs text-gray-600 leading-relaxed bg-gray-50 p-3 rounded-xl"></p>
+        <div class="flex gap-2 pt-2">
+          <button id="modalAddCartBtn" class="flex-1 bg-orange-100 daraz-text font-bold py-3 rounded-xl text-sm active:scale-95 transition">
+            <i class="fa-solid fa-cart-plus mr-1"></i> কার্টে যোগ করুন
+          </button>
+          <button id="modalBuyNowBtn" class="flex-1 daraz-orange text-white font-bold py-3 rounded-xl text-sm shadow active:scale-95 transition">
+            এখনই কিনুন
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- টোস্ট নোটিফিকেশন মেসেজ -->
+    <div id="toastMsg" class="fixed top-20 left-1/2 -translate-x-1/2 bg-gray-900 text-white text-xs px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50 whitespace-nowrap">
+      কার্টে যুক্ত হয়েছে!
+    </div>
+
+    <!-- বটম নেভিগেশন বার -->
+    <nav class="fixed bottom-0 w-full max-w-md bg-white border-t border-gray-200 flex justify-around items-center py-2 z-40 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
+      <button onclick="switchTab('home')" id="nav-home" class="nav-btn daraz-text flex flex-col items-center gap-0.5 text-xs font-semibold">
+        <i class="fa-solid fa-house text-lg"></i>
+        <span>হোম</span>
+      </button>
+      <button onclick="switchTab('cart')" id="nav-cart" class="nav-btn text-gray-500 flex flex-col items-center gap-0.5 text-xs font-semibold relative">
+        <i class="fa-solid fa-cart-shopping text-lg"></i>
+        <span id="cartBadge" class="hidden absolute -top-1 right-1 bg-[#f85606] text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">0</span>
+        <span>কার্ট</span>
+      </button>
+      <button onclick="switchTab('orders')" id="nav-orders" class="nav-btn text-gray-500 flex flex-col items-center gap-0.5 text-xs font-semibold">
+        <i class="fa-solid fa-box-open text-lg"></i>
+        <span>অর্ডার</span>
+      </button>
+      <button onclick="switchTab('account')" id="nav-account" class="nav-btn text-gray-500 flex flex-col items-center gap-0.5 text-xs font-semibold">
+        <i class="fa-solid fa-user text-lg"></i>
+        <span>অ্যাকাউন্ট</span>
+      </button>
+    </nav>
+
+  </div>
+
+  <script>
+    // ১. ডিফল্ট প্রোডাক্ট ডেটা
+    const defaultProducts = [
+      { id: 1, name: "প্রিমিয়াম স্মার্ট ওয়াচ (ওয়াটারপ্রুফ)", category: "ইলেকট্রনিক্স", price: 1450, oldPrice: 2500, rating: "4.9", sold: "১.২k", img: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&q=80", desc: "ফুল টাচ এইচডি ডিসপ্লে, হার্ট রেট মনিটর, কল নোটিফিকেশন এবং ৭ দিন ব্যাটারি ব্যাকআপ সুবিধা।" },
+      { id: 2, name: "ওয়্যারলেস ব্লুটুথ হেডফোন Bass+", category: "ইলেকট্রনিক্স", price: 990, oldPrice: 1800, rating: "4.7", sold: "৮৫০", img: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&q=80", desc: "নয়েজ ক্যান্সেলেশন প্রযুক্তিসহ ক্রিস্টাল ক্লিয়ার সাউন্ড এবং দীর্ঘক্ষণ ব্যবহারের উপযোগী নরম কুশন।" },
+      { id: 3, name: "স্টাইলিশ মেনস স্নিকার্স জুতা", category: "ফ্যাশন", price: 1290, oldPrice: 2100, rating: "4.8", sold: "২.১k", img: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400&q=80", desc: "হালকা ও আরামদায়ক সোল, প্রতিদিনের হাঁটা ও ক্যাজুয়াল ব্যবহারের জন্য অত্যন্ত টেকসই।" },
+      { id: 4, name: "লেদার ফ্যাশন ব্যাকপ্যাক (ল্যাপটপ সাপোর্ট)", category: "ব্যাগ", price: 1150, oldPrice: 1950, rating: "4.6", sold: "৬৪০", img: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=400&q=80", desc: "১৫.৬ ইঞ্চি ল্যাপটপ রাখার আলাদা চেম্বার এবং ওয়াটার রেজিস্ট্যান্ট প্রিমিয়াম ফেব্রিক।" },
+      { id: 5, name: "পোর্টেবল মিনি জুস ব্লেন্ডার", category: "হোম অ্যাপ্লায়েন্স", price: 750, oldPrice: 1350, rating: "4.8", sold: "৯২০", img: "https://images.unsplash.com/photo-1570222094114-d054a817e56b?w=400&q=80", desc: "USB রিচার্জেবল মিনি ব্লেন্ডার, ভ্রমণ বা অফিসে তাজা ফলের জুস তৈরির জন্য দারুণ কার্যকর।" },
+      { id: 6, name: "ক্লাসিক পোলারাইজড সানগ্লাস", category: "ফ্যাশন", price: 490, oldPrice: 950, rating: "4.7", sold: "১.৫k", img: "https://images.unsplash.com/photo-1572635196237-14b3f281503f?w=400&q=80", desc: "UV400 প্রোটেকশন যুক্ত পোলারাইজড লেন্স যা রোদে চোখের সম্পূর্ণ সুরক্ষা নিশ্চিত করে।" }
+    ];
+
+    let products = JSON.parse(localStorage.getItem('daraz_app_products')) || defaultProducts;
+    const categories = ["সবগুলো", "ইলেকট্রনিক্স", "ফ্যাশন", "ব্যাগ", "হোম অ্যাপ্লায়েন্স"];
+    let selectedCategory = "সবগুলো";
+    let cart = JSON.parse(localStorage.getItem('daraz_app_cart')) || [];
+    let orders = JSON.parse(localStorage.getItem('daraz_app_orders')) || [];
+    let wishlist = JSON.parse(localStorage.getItem('daraz_app_wishlist')) || [];
+    let appliedDiscount = 0;
+
+    // ক্লাউড সিঙ্ক স্টেট
+    let cloudDb = null;
+    let cloudAuth = null;
+    let cloudUser = null;
+    const cloudAppId = typeof __app_id !== 'undefined' ? __app_id : 'novobazar-live-store';
+    let customFirebaseConfig = JSON.parse(localStorage.getItem('daraz_app_firebase_config')) || null;
+    const DEFAULT_GSHEET_WEBHOOK = "https://script.google.com/macros/s/AKfycbzHs978qzYZYBMsW5Vc9gGWiKgOIdJSJUAiKzBDUFXLM1oQ4DVXvjjnDVZMDeAFeswA/exec";
+    let googleSheetWebhookUrl = localStorage.getItem('daraz_app_gsheet_url') || DEFAULT_GSHEET_WEBHOOK;
+    function saveGoogleSheetWebhook() {
+      const inputEl = document.getElementById('cfgGoogleSheetUrl');
+      const url = inputEl ? inputEl.value.trim() : "";
+      if (url && !url.startsWith("https://script.google.com/")) {
+        showToast("সঠিক Google Apps Script Web App URL দিন!");
+        return;
+      }
+      googleSheetWebhookUrl = url;
+      localStorage.setItem('daraz_app_gsheet_url', googleSheetWebhookUrl);
+      showToast(url ? "Google Sheet লিংক সেভ হয়েছে!" : "Google Sheet লিংক মুছে ফেলা হয়েছে।");
+    }
+
+    async function sendOrderToGoogleSheet(orderObj) {
+      if (!googleSheetWebhookUrl) return;
+      try {
+        const payload = {
+          orderId: orderObj.orderId,
+          date: orderObj.date,
+          customer: orderObj.customer,
+          phone: orderObj.phone,
+          address: orderObj.address,
+          items: orderObj.items.map(i => `${i.name} (x${i.qty})`).join(", "),
+          total: orderObj.total,
+          status: orderObj.status
+        };
+        await fetch(googleSheetWebhookUrl, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+      } catch (err) {
+        console.error("Google Sheet webhook error:", err);
+      }
+    }
+
+    function updateCloudBadge(isConnected) {
+      const badge = document.getElementById('cloudStatusBadge');
+      if (!badge) return;
+      if (isConnected) {
+        badge.textContent = "লাইভ কানেক্টেড";
+        badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-700";
+      } else {
+        badge.textContent = "লোকাল মোড";
+        badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700";
+      }
+    }
+
+    function getActiveFirebaseConfig() {
+      if (customFirebaseConfig && customFirebaseConfig.apiKey && customFirebaseConfig.projectId) {
+        return customFirebaseConfig;
+      }
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        try {
+          return JSON.parse(__firebase_config);
+        } catch (e) {
+          return null;
+        }
+      }
+      return null;
+    }
+
+    function saveCustomFirebaseConfig() {
+      const raw = document.getElementById('cfgFirebaseJson').value.trim();
+      if (!raw) {
+        showToast("আগে Firebase Config JSON পেস্ট করুন!");
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.apiKey || !parsed.projectId) {
+          showToast("সঠিক Firebase Config দিন (apiKey ও projectId থাকতে হবে)");
+          return;
+        }
+        customFirebaseConfig = parsed;
+        localStorage.setItem('daraz_app_firebase_config', JSON.stringify(parsed));
+        showToast("ক্লাউড কনফিগ সেভ হয়েছে! সংযোগ যাচাই হচ্ছে...");
+        initCloudStore(true);
+      } catch (err) {
+        showToast("JSON ফরম্যাট সঠিক নয়! ব্র্যাকেট ও কমা ঠিকমতো দিন।");
+      }
+    }
+
+    function clearCustomFirebaseConfig() {
+      customFirebaseConfig = null;
+      localStorage.removeItem('daraz_app_firebase_config');
+      const box = document.getElementById('cfgFirebaseJson');
+      if (box) box.value = "";
+      cloudDb = null;
+      cloudUser = null;
+      updateCloudBadge(false);
+      showToast("ক্লাউড কনফিগ রিসেট করা হয়েছে।");
+    }
+
+    function getPublicDocRef(colName, docId) {
+      const { doc } = window.__firebaseSDK;
+      return doc(cloudDb, 'artifacts', cloudAppId, 'public', 'data', colName, docId);
+    }
+
+    function getPublicColRef(colName) {
+      const { collection } = window.__firebaseSDK;
+      return collection(cloudDb, 'artifacts', cloudAppId, 'public', 'data', colName);
+    }
+
+    async function syncToCloud(colName, docId, payload) {
+      localStorage.setItem(`daraz_app_${colName}`, JSON.stringify(payload));
+      if (!cloudDb || !cloudUser) return;
+      try {
+        const { setDoc } = window.__firebaseSDK;
+        await setDoc(getPublicDocRef(colName, docId), { items: payload, updatedAt: Date.now() });
+      } catch (err) {
+        console.error("Cloud sync error:", err);
+      }
+    }
+
+    // সাপোর্ট কন্টাক্ট তথ্য লোড ও রেন্ডার
+    const defaultContact = {
+      phone: "+8801310289829",
+      whatsapp: "+8801310289829",
+      email: "shareasobuj9829@gmail.com"
+    };
+    let supportContact = JSON.parse(localStorage.getItem('daraz_app_contact')) || defaultContact;
+
+    function renderSupportContact() {
+      const cleanPhone = supportContact.phone.replace(/[^+\d]/g, '');
+      const cleanWa = supportContact.whatsapp.replace(/[^\d]/g, '');
+      const waText = encodeURIComponent("আসসালামু আলাইকুম, আমি অর্ডার সংক্রান্ত সাহায্য চাই।");
+
+      const phoneEl = document.getElementById('supportPhoneLink');
+      const waEl = document.getElementById('supportWhatsappLink');
+      const mailEl = document.getElementById('supportEmailLink');
+
+      if (phoneEl) phoneEl.href = `tel:${cleanPhone}`;
+      if (waEl) waEl.href = `https://wa.me/${cleanWa}?text=${waText}`;
+      if (mailEl) mailEl.href = `mailto:${supportContact.email}?subject=${encodeURIComponent("কাস্টমার সাপোর্ট")}`;
+
+      const dispPhone = document.getElementById('displaySupportPhone');
+      const dispWa = document.getElementById('displaySupportWhatsapp');
+      const dispMail = document.getElementById('displaySupportEmail');
+      if (dispPhone) dispPhone.textContent = supportContact.phone;
+      if (dispWa) dispWa.textContent = supportContact.whatsapp;
+      if (dispMail) dispMail.textContent = supportContact.email;
+
+      const cfgPhone = document.getElementById('cfgPhone');
+      const cfgWa = document.getElementById('cfgWhatsapp');
+      const cfgMail = document.getElementById('cfgEmail');
+      if (cfgPhone) cfgPhone.value = supportContact.phone;
+      if (cfgWa) cfgWa.value = supportContact.whatsapp;
+      if (cfgMail) cfgMail.value = supportContact.email;
+
+      const cfgFb = document.getElementById('cfgFirebaseJson');
+      if (cfgFb && customFirebaseConfig) {
+        cfgFb.value = JSON.stringify(customFirebaseConfig);
+      }
+
+      const cfgSheet = document.getElementById('cfgGoogleSheetUrl');
+      if (cfgSheet) {
+        cfgSheet.value = googleSheetWebhookUrl;
+      }
+    }
+
+    document.getElementById('contactSettingsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      supportContact = {
+        phone: document.getElementById('cfgPhone').value.trim(),
+        whatsapp: document.getElementById('cfgWhatsapp').value.trim(),
+        email: document.getElementById('cfgEmail').value.trim()
+      };
+      localStorage.setItem('daraz_app_contact', JSON.stringify(supportContact));
+      if (cloudDb && cloudUser) {
+        try {
+          const { setDoc } = window.__firebaseSDK;
+          await setDoc(getPublicDocRef('store_meta', 'contact'), { ...supportContact, updatedAt: Date.now() });
+        } catch (err) {
+          console.error("Contact cloud save error:", err);
+        }
+      }
+      renderSupportContact();
+      showToast("ফোন, WhatsApp ও ইমেইল তথ্য সবার জন্য আপডেট হয়েছে!");
+    });
+
+    function saveProducts() {
+      syncToCloud('products', 'catalog', products);
+    }
+
+    function toggleWishlist(productId) {
+      if (wishlist.includes(productId)) {
+        wishlist = wishlist.filter(id => id !== productId);
+        showToast("পছন্দের তালিকা থেকে সরানো হয়েছে");
+      } else {
+        wishlist.push(productId);
+        showToast("পছন্দের তালিকায় যুক্ত হয়েছে ❤️");
+      }
+      localStorage.setItem('daraz_app_wishlist', JSON.stringify(wishlist));
+      renderProducts();
+      renderWishlist();
+    }
+
+    // ডায়নামিক স্লাইডার ব্যানার ও লাইভ কাউন্টডাউন টাইমার
+    const banners = [
+      { badge: "সুপার ফ্ল্যাশ সেল", title: "সব পণ্যে ৫০% পর্যন্ত ছাড়!", sub: "ভাউচার কোড: SAVE100 ব্যবহার করুন", icon: "fa-bolt", bg: "from-[#f85606] via-[#ff6a00] to-[#ff9500]" },
+      { badge: "ফ্রি গিফট অফার", title: "নতুন কালেকশন এখন স্টকে!", sub: "কোড: WELCOME20 দিয়ে অতিরিক্ত ছাড় নিন", icon: "fa-gift", bg: "from-purple-600 via-indigo-600 to-blue-600" },
+      { badge: "ফাস্ট ডেলিভারি", title: "সারা দেশে ক্যাশ অন ডেলিভারি", sub: "পণ্য হাতে পেয়ে টাকা পরিশোধ করুন", icon: "fa-truck-fast", bg: "from-emerald-600 via-teal-600 to-cyan-600" }
+    ];
+    let bannerIdx = 0;
+    setInterval(() => {
+      bannerIdx = (bannerIdx + 1) % banners.length;
+      const b = banners[bannerIdx];
+      const el = document.getElementById('heroBanner');
+      if (el) {
+        el.className = `bg-gradient-to-r ${b.bg} rounded-2xl p-4 text-white flex items-center justify-between shadow-md relative overflow-hidden transition-all duration-500`;
+        document.getElementById('bannerBadge').textContent = b.badge;
+        document.getElementById('bannerTitle').textContent = b.title;
+        document.getElementById('bannerSub').textContent = b.sub;
+        document.getElementById('bannerIcon').className = `fa-solid ${b.icon}`;
+      }
+    }, 4500);
+
+    let totalSeconds = 5 * 3600 + 42 * 60 + 19;
+    setInterval(() => {
+      if (totalSeconds > 0) totalSeconds--;
+      const h = String(Math.floor(totalSeconds / 3600)).padStart(2, '0');
+      const m = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
+      const s = String(totalSeconds % 60).padStart(2, '0');
+      const hEl = document.getElementById('timerH');
+      if (hEl) {
+        hEl.textContent = h;
+        document.getElementById('timerM').textContent = m;
+        document.getElementById('timerS').textContent = s;
+      }
+    }, 1000);
+
+    // ২. টোস্ট মেসেজ ফাংশন
+    function showToast(msg) {
+      const toast = document.getElementById('toastMsg');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      setTimeout(() => toast.classList.add('opacity-0'), 2200);
+    }
+
+    // ৩. ক্যাটাগরি রেন্ডার
+    function renderCategories() {
+      const container = document.getElementById('categoryList');
+      container.innerHTML = categories.map(cat => `
+        <button onclick="selectCategory('${cat}')" 
+          class="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${selectedCategory === cat ? 'daraz-orange text-white shadow' : 'bg-white text-gray-700 border border-gray-200'}">
+          ${cat}
+        </button>
+      `).join('');
+    }
+
+    function selectCategory(cat) {
+      selectedCategory = cat;
+      renderCategories();
+      renderProducts();
+    }
+
+    // ৪. প্রোডাক্ট রেন্ডার ও সার্চ
+    function renderProducts() {
+      const query = document.getElementById('searchInput').value.toLowerCase();
+      const sortBy = document.getElementById('sortSelect').value;
+      let filtered = products.filter(p => {
+        const matchCat = selectedCategory === "সবগুলো" || p.category === selectedCategory;
+        const matchSearch = p.name.toLowerCase().includes(query) || p.category.toLowerCase().includes(query);
+        return matchCat && matchSearch;
+      });
+
+      if (sortBy === 'low') filtered.sort((a, b) => a.price - b.price);
+      if (sortBy === 'high') filtered.sort((a, b) => b.price - a.price);
+
+      document.getElementById('productCount').textContent = `${filtered.length}টি`;
+      const grid = document.getElementById('productGrid');
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-2 text-center py-10 text-gray-400 text-sm">কোনো পণ্য পাওয়া যায়নি</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(p => {
+        const isFav = wishlist.includes(p.id);
+        const discountPct = Math.round(((p.oldPrice - p.price) / p.oldPrice) * 100);
+        return `
+        <div onclick="openProductModal(${p.id})" class="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 flex flex-col justify-between active:scale-[0.98] transition cursor-pointer">
+          <div>
+            <div class="relative h-36 bg-gray-100">
+              <img src="${p.img}" onerror="this.src='https://placehold.co/300x300/f85606/ffffff?text=Product'" alt="${p.name}" class="w-full h-full object-cover" />
+              <span class="absolute top-2 left-2 bg-[#f85606] text-white text-[10px] font-bold px-2 py-0.5 rounded-full">-${discountPct}%</span>
+              <button onclick="event.stopPropagation(); toggleWishlist(${p.id})" class="absolute top-2 right-2 w-7 h-7 rounded-full bg-white/90 shadow flex items-center justify-center text-xs ${isFav ? 'text-pink-500' : 'text-gray-400'}">
+                <i class="fa-solid fa-heart"></i>
+              </button>
+            </div>
+            <div class="p-2.5">
+              <h4 class="font-semibold text-gray-800 text-xs line-clamp-2 leading-snug">${p.name}</h4>
+              <div class="mt-1.5 flex items-baseline gap-1.5">
+                <span class="font-bold daraz-text text-sm">৳${p.price}</span>
+                <span class="text-[10px] text-gray-400 line-through">৳${p.oldPrice}</span>
+              </div>
+              <div class="flex items-center justify-between text-[10px] text-gray-500 mt-1">
+                <span><i class="fa-solid fa-star text-yellow-400"></i> ${p.rating}</span>
+                <span>বিক্রি: ${p.sold}</span>
+              </div>
+            </div>
+          </div>
+          <button onclick="event.stopPropagation(); addToCart(${p.id})" class="w-full bg-orange-50 daraz-text font-bold text-xs py-2 border-t border-orange-100 hover:bg-[#f85606] hover:text-white transition">
+            + কার্টে নিন
+          </button>
+        </div>
+      `}).join('');
+    }
+
+    document.getElementById('searchInput').addEventListener('input', renderProducts);
+
+    // ৫. প্রোডাক্ট ডিটেইল মোডাল
+    function openProductModal(id) {
+      const p = products.find(item => item.id === id);
+      if (!p) return;
+      document.getElementById('modalCategory').textContent = p.category;
+      document.getElementById('modalImg').src = p.img;
+      document.getElementById('modalTitle').textContent = p.name;
+      document.getElementById('modalPrice').textContent = `৳ ${p.price}`;
+      document.getElementById('modalOldPrice').textContent = `৳ ${p.oldPrice}`;
+      document.getElementById('modalDesc').textContent = p.desc;
+
+      document.getElementById('modalAddCartBtn').onclick = () => {
+        addToCart(p.id);
+        closeModal();
+      };
+      document.getElementById('modalBuyNowBtn').onclick = () => {
+        addToCart(p.id);
+        closeModal();
+        switchTab('cart');
+      };
+
+      document.getElementById('productModal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('productModal').classList.add('hidden');
+    }
+
+    // ৬. কার্ট ম্যানেজমেন্ট
+    function saveCart() {
+      localStorage.setItem('daraz_app_cart', JSON.stringify(cart));
+      updateCartBadge();
+      renderCart();
+    }
+
+    function updateCartBadge() {
+      const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
+      const badge = document.getElementById('cartBadge');
+      badge.textContent = totalQty;
+      badge.classList.toggle('hidden', totalQty === 0);
+    }
+
+    function addToCart(productId) {
+      const prod = products.find(p => p.id === productId);
+      if (!prod) return;
+      const existing = cart.find(c => c.id === productId);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({ ...prod, qty: 1 });
+      }
+      saveCart();
+      showToast(`"${prod.name}" কার্টে যোগ হয়েছে!`);
+    }
+
+    function changeQty(productId, delta) {
+      const item = cart.find(c => c.id === productId);
+      if (!item) return;
+      item.qty += delta;
+      if (item.qty <= 0) {
+        cart = cart.filter(c => c.id !== productId);
+      }
+      saveCart();
+    }
+
+    function renderCart() {
+      const container = document.getElementById('cartItemsContainer');
+      const summary = document.getElementById('cartSummary');
+
+      if (cart.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 space-y-3">
+            <i class="fa-solid fa-cart-arrow-down text-5xl text-gray-300"></i>
+            <p class="text-sm text-gray-500">আপনার কার্ট এখন খালি!</p>
+            <button onclick="switchTab('home')" class="daraz-orange text-white text-xs font-bold px-5 py-2.5 rounded-full shadow">কেনাকাটা শুরু করুন</button>
+          </div>`;
+        summary.classList.add('hidden');
+        return;
+      }
+
+      summary.classList.remove('hidden');
+      let subtotal = 0;
+      container.innerHTML = cart.map(item => {
+        subtotal += item.price * item.qty;
+        return `
+          <div class="bg-white p-2.5 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-3">
+            <img src="${item.img}" class="w-16 h-16 rounded-xl object-cover bg-gray-100" />
+            <div class="flex-1">
+              <h4 class="font-semibold text-xs text-gray-800 line-clamp-1">${item.name}</h4>
+              <p class="daraz-text font-bold text-sm mt-0.5">৳ ${item.price}</p>
+              <div class="flex items-center gap-3 mt-1.5">
+                <button onclick="changeQty(${item.id}, -1)" class="w-6 h-6 rounded-full bg-gray-100 text-gray-700 font-bold text-xs flex items-center justify-center">-</button>
+                <span class="text-xs font-bold">${item.qty}</span>
+                <button onclick="changeQty(${item.id}, 1)" class="w-6 h-6 rounded-full bg-orange-100 daraz-text font-bold text-xs flex items-center justify-center">+</button>
+              </div>
+            </div>
+            <button onclick="changeQty(${item.id}, -${item.qty})" class="text-gray-400 hover:text-red-500 p-2">
+              <i class="fa-solid fa-trash-can text-sm"></i>
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('cartSubtotal').textContent = `৳ ${subtotal}`;
+      const discountRow = document.getElementById('discountRow');
+      if (appliedDiscount > 0) {
+        discountRow.classList.remove('hidden');
+        document.getElementById('cartDiscount').textContent = `- ৳ ${appliedDiscount}`;
+      } else {
+        discountRow.classList.add('hidden');
+      }
+      const finalTotal = Math.max(0, subtotal - appliedDiscount) + 60;
+      document.getElementById('cartTotal').textContent = `৳ ${finalTotal}`;
+    }
+
+    function applyPromoCode() {
+      const code = document.getElementById('promoInput').value.trim().toUpperCase();
+      if (code === 'SAVE100') {
+        appliedDiscount = 100;
+        showToast("SAVE100 প্রয়োগ হয়েছে! ৳১০০ ছাড় পেয়েছেন।");
+      } else if (code === 'WELCOME20') {
+        appliedDiscount = 150;
+        showToast("WELCOME20 প্রয়োগ হয়েছে! ৳১৫০ ছাড় পেয়েছেন।");
+      } else {
+        appliedDiscount = 0;
+        showToast("সঠিক ভাউচার কোড দিন (SAVE100 বা WELCOME20)");
+      }
+      renderCart();
+    }
+
+    // ৭. অর্ডার সাবমিশন ও ট্র্যাকিং
+    document.getElementById('checkoutForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('custName').value.trim();
+      const phone = document.getElementById('custPhone').value.trim();
+      const address = document.getElementById('custAddress').value.trim();
+      const subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+      const total = Math.max(0, subtotal - appliedDiscount) + 60;
+
+      const newOrder = {
+        orderId: "ORD-" + Math.floor(100000 + Math.random() * 900000),
+        date: new Date().toLocaleDateString('bn-BD'),
+        customer: name,
+        phone,
+        address,
+        items: [...cart],
+        total,
+        status: "অর্ডার গৃহীত"
+      };
+
+      orders.unshift(newOrder);
+      syncToCloud('orders', 'all_orders', orders);
+      sendOrderToGoogleSheet(newOrder);
+      cart = [];
+      appliedDiscount = 0;
+      saveCart();
+      e.target.reset();
+
+      const cleanWa = (supportContact.whatsapp || defaultContact.whatsapp).replace(/[^\d]/g, '');
+      const itemsText = newOrder.items.map(i => `- ${i.name} (x${i.qty}) = ৳${i.price * i.qty}`).join('\n');
+      const waMsg = `নতুন অর্ডার এসেছে!\nঅর্ডার আইডি: ${newOrder.orderId}\nক্রেতা: ${name}\nফোন: ${phone}\nঠিকানা: ${address}\nপণ্য:\n${itemsText}\nমোট টাকা: ৳${total}`;
+      if (cleanWa) {
+        window.open(`https://wa.me/${cleanWa}?text=${encodeURIComponent(waMsg)}`, '_blank', 'noopener,noreferrer');
+      }
+
+      showToast("অভিনন্দন! আপনার অর্ডার সম্পন্ন হয়েছে।");
+      switchTab('orders');
+    });
+
+    function renderOrders() {
+      const container = document.getElementById('ordersContainer');
+      if (orders.length === 0) {
+        container.innerHTML = `<div class="text-center py-12 text-sm text-gray-400">এখনো কোনো অর্ডার করা হয়নি।</div>`;
+        return;
+      }
+
+      const steps = ["অর্ডার গৃহীত", "প্যাকিং চলছে", "ডেলিভারিতে আছে", "সম্পন্ন"];
+      container.innerHTML = orders.map(ord => {
+        const currentIdx = Math.max(0, steps.indexOf(ord.status));
+        return `
+        <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-gray-100 space-y-2.5">
+          <div class="flex justify-between items-center border-b pb-2">
+            <span class="font-bold text-xs text-gray-800">${ord.orderId}</span>
+            <span class="bg-orange-100 daraz-text text-[10px] font-bold px-2.5 py-0.5 rounded-full">${ord.status}</span>
+          </div>
+          <div class="grid grid-cols-4 gap-1 pt-1">
+            ${steps.map((st, idx) => `
+              <div class="text-center">
+                <div class="h-1.5 rounded-full mb-1 ${idx <= currentIdx ? 'daraz-orange' : 'bg-gray-200'}"></div>
+                <span class="text-[9px] ${idx <= currentIdx ? 'font-bold text-gray-800' : 'text-gray-400'}">${st}</span>
+              </div>
+            `).join('')}
+          </div>
+          <div class="text-xs text-gray-600 space-y-1 pt-1">
+            <p><b>ক্রেতা:</b> ${ord.customer} (${ord.phone})</p>
+            <p><b>ঠিকানা:</b> ${ord.address}</p>
+            <p><b>পণ্য:</b> ${ord.items.map(i => `${i.name} (x${i.qty})`).join(', ')}</p>
+          </div>
+          <div class="flex justify-between items-center pt-1 text-xs font-bold border-t">
+            <span class="text-gray-400">${ord.date}</span>
+            <span class="daraz-text text-sm">মোট: ৳ ${ord.total}</span>
+          </div>
+        </div>
+      `}).join('');
+    }
+
+    function renderWishlist() {
+      document.getElementById('statOrderCount').textContent = orders.length;
+      document.getElementById('statWishCount').textContent = wishlist.length;
+      document.getElementById('statCartCount').textContent = cart.reduce((s, i) => s + i.qty, 0);
+
+      const container = document.getElementById('wishlistContainer');
+      const favProducts = products.filter(p => wishlist.includes(p.id));
+      if (favProducts.length === 0) {
+        container.innerHTML = `<div class="bg-white p-6 rounded-2xl text-center text-xs text-gray-400 border border-gray-100">এখনো কোনো পণ্য পছন্দের তালিকায় যুক্ত করেননি।</div>`;
+        return;
+      }
+      container.innerHTML = favProducts.map(p => `
+        <div class="bg-white p-2.5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
+          <div class="flex items-center gap-2.5" onclick="openProductModal(${p.id})">
+            <img src="${p.img}" class="w-12 h-12 rounded-xl object-cover" />
+            <div>
+              <h4 class="font-bold text-xs text-gray-800">${p.name}</h4>
+              <p class="daraz-text font-bold text-xs">৳ ${p.price}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="addToCart(${p.id})" class="daraz-orange text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg">কার্টে নিন</button>
+            <button onclick="toggleWishlist(${p.id})" class="bg-gray-100 text-gray-500 text-xs px-2 py-1.5 rounded-lg"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ৮. ট্যাব নেভিগেশন
+    function switchTab(tabName) {
+      document.querySelectorAll('.app-view').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`view-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('daraz-text');
+        btn.classList.add('text-gray-500');
+      });
+      const activeBtn = document.getElementById(`nav-${tabName}`);
+      if (activeBtn) {
+        activeBtn.classList.remove('text-gray-500');
+        activeBtn.classList.add('daraz-text');
+      }
+
+      if (tabName === 'cart') renderCart();
+      if (tabName === 'orders') renderOrders();
+      if (tabName === 'account') renderWishlist();
+      if (tabName === 'admin') {
+        if (!currentAdmin) {
+          openAdminPanel();
+          return;
+        }
+        renderAdminProducts();
+        renderAdminList();
+        renderAdminOrders();
+      }
+    }
+
+    // ৯. অ্যাডমিন প্যানেল ও মাল্টি-অ্যাডমিন অথেনটিকেশন লজিক
+    let admins = JSON.parse(localStorage.getItem('daraz_app_admins')) || [];
+    let currentAdmin = JSON.parse(sessionStorage.getItem('daraz_current_admin')) || null;
+
+    function openAdminPanel() {
+      if (currentAdmin) {
+        document.getElementById('loggedAdminInfo').textContent = `স্বাগতম, ${currentAdmin.name} (${currentAdmin.username})`;
+        switchTab('admin');
+        return;
+      }
+
+      const modal = document.getElementById('adminAuthModal');
+      const setupForm = document.getElementById('setupFirstAdminForm');
+      const loginForm = document.getElementById('adminLoginForm');
+      const title = document.getElementById('authModalTitle');
+
+      modal.classList.remove('hidden');
+      if (admins.length === 0) {
+        title.textContent = "প্রথমবার অ্যাডমিন সেটআপ";
+        setupForm.classList.remove('hidden');
+        loginForm.classList.add('hidden');
+      } else {
+        title.textContent = "অ্যাডমিন লগইন";
+        setupForm.classList.add('hidden');
+        loginForm.classList.remove('hidden');
+      }
+    }
+
+    function closeAdminAuthModal() {
+      document.getElementById('adminAuthModal').classList.add('hidden');
+    }
+
+    document.getElementById('setupFirstAdminForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('setupName').value.trim();
+      const username = document.getElementById('setupUser').value.trim();
+      const password = document.getElementById('setupPass').value;
+
+      const ownerAdmin = { id: Date.now(), name, username, password, role: "প্রধান অ্যাডমিন" };
+      admins.push(ownerAdmin);
+      syncToCloud('admins', 'admin_list', admins);
+
+      currentAdmin = ownerAdmin;
+      sessionStorage.setItem('daraz_current_admin', JSON.stringify(currentAdmin));
+      e.target.reset();
+      closeAdminAuthModal();
+      showToast("প্রধান অ্যাডমিন অ্যাকাউন্ট তৈরি হয়েছে!");
+      openAdminPanel();
+    });
+
+    document.getElementById('adminLoginForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const username = document.getElementById('loginUser').value.trim();
+      const password = document.getElementById('loginPass').value;
+
+      const found = admins.find(a => a.username === username && a.password === password);
+      if (found) {
+        currentAdmin = found;
+        sessionStorage.setItem('daraz_current_admin', JSON.stringify(currentAdmin));
+        e.target.reset();
+        closeAdminAuthModal();
+        showToast(`স্বাগতম, ${found.name}!`);
+        openAdminPanel();
+      } else {
+        showToast("ভুল অ্যাডমিন আইডি বা পাসওয়ার্ড!");
+      }
+    });
+
+    function logoutAdmin() {
+      currentAdmin = null;
+      sessionStorage.removeItem('daraz_current_admin');
+      showToast("অ্যাডমিন প্যানেল থেকে লগআউট হয়েছেন।");
+      switchTab('account');
+    }
+
+    document.getElementById('addAdminForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!currentAdmin) return;
+      const name = document.getElementById('newAdminName').value.trim();
+      const username = document.getElementById('newAdminUser').value.trim();
+      const password = document.getElementById('newAdminPass').value;
+
+      if (admins.some(a => a.username === username)) {
+        showToast("এই আইডি দিয়ে ইতিমধ্যে একজন অ্যাডমিন আছেন!");
+        return;
+      }
+
+      admins.push({ id: Date.now(), name, username, password, role: "সহকারী অ্যাডমিন" });
+      syncToCloud('admins', 'admin_list', admins);
+      e.target.reset();
+      renderAdminList();
+      showToast(`নতুন অ্যাডমিন "${name}" যুক্ত হয়েছেন!`);
+    });
+
+    function removeAdmin(id) {
+      if (admins.length <= 1) {
+        showToast("সর্বশেষ অ্যাডমিন ডিলিট করা যাবে না!");
+        return;
+      }
+      if (currentAdmin && currentAdmin.id === id) {
+        showToast("নিজের লগইনকৃত অ্যাকাউন্ট ডিলিট করা যাবে না!");
+        return;
+      }
+      admins = admins.filter(a => a.id !== id);
+      syncToCloud('admins', 'admin_list', admins);
+      renderAdminList();
+      showToast("অ্যাডমিন সরানো হয়েছে।");
+    }
+
+    function renderAdminList() {
+      const container = document.getElementById('adminUsersList');
+      container.innerHTML = admins.map(a => `
+        <div class="flex items-center justify-between bg-gray-50 px-2.5 py-2 rounded-xl border text-xs">
+          <div>
+            <p class="font-bold text-gray-800">${a.name} <span class="text-[10px] bg-orange-100 daraz-text px-1.5 py-0.5 rounded">${a.role}</span></p>
+            <p class="text-[11px] text-gray-500">আইডি: ${a.username}</p>
+          </div>
+          ${a.id !== (currentAdmin && currentAdmin.id) ? `
+            <button onclick="removeAdmin(${a.id})" class="bg-red-100 text-red-600 px-2 py-1 rounded-lg font-bold">
+              <i class="fa-solid fa-user-minus"></i>
+            </button>
+          ` : `<span class="text-[10px] text-green-600 font-bold">সক্রিয়</span>`}
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('addProductForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('newProdName').value.trim();
+      const category = document.getElementById('newProdCat').value;
+      const price = Number(document.getElementById('newProdPrice').value);
+      const imgInput = document.getElementById('newProdImg').value.trim();
+      const desc = document.getElementById('newProdDesc').value.trim();
+
+      const newProduct = {
+        id: Date.now(),
+        name,
+        category,
+        price,
+        oldPrice: Math.round(price * 1.35),
+        rating: "5.0",
+        sold: "নতুন",
+        img: imgInput || `https://placehold.co/400x400/f85606/ffffff?text=${encodeURIComponent(name)}`,
+        desc
+      };
+
+      products.unshift(newProduct);
+      saveProducts();
+      renderProducts();
+      renderAdminProducts();
+      e.target.reset();
+      showToast("নতুন পণ্য সফলভাবে পাবলিশ হয়েছে!");
+    });
+
+    function deleteProduct(id) {
+      products = products.filter(p => p.id !== id);
+      saveProducts();
+      renderProducts();
+      renderAdminProducts();
+      showToast("পণ্যটি ডিলিট করা হয়েছে।");
+    }
+
+    function renderAdminProducts() {
+      const list = document.getElementById('adminProductList');
+      list.innerHTML = products.map(p => `
+        <div class="flex items-center justify-between bg-gray-50 p-2 rounded-xl border text-xs">
+          <div class="flex items-center gap-2">
+            <img src="${p.img}" class="w-9 h-9 rounded-lg object-cover" />
+            <div>
+              <p class="font-bold text-gray-800">${p.name}</p>
+              <p class="text-[11px] daraz-text font-semibold">৳ ${p.price} • ${p.category}</p>
+            </div>
+          </div>
+          <button onclick="deleteProduct(${p.id})" class="bg-red-100 text-red-600 px-2.5 py-1.5 rounded-lg font-bold active:scale-95">
+            <i class="fa-solid fa-trash"></i>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function updateOrderStatus(orderId, newStatus) {
+      const ord = orders.find(o => o.orderId === orderId);
+      if (ord) {
+        ord.status = newStatus;
+        syncToCloud('orders', 'all_orders', orders);
+        renderAdminOrders();
+        renderOrders();
+        showToast(`অর্ডার স্ট্যাটাস "${newStatus}" করা হয়েছে!`);
+      }
+    }
+
+    function deleteOrder(orderId) {
+      orders = orders.filter(o => o.orderId !== orderId);
+      syncToCloud('orders', 'all_orders', orders);
+      renderAdminOrders();
+      renderOrders();
+      renderWishlist();
+      showToast(`অর্ডার "${orderId}" ডিলিট করা হয়েছে!`);
+    }
+
+    function renderAdminOrders() {
+      const list = document.getElementById('adminOrdersList');
+      if (orders.length === 0) {
+        list.innerHTML = `<p class="text-xs text-gray-400 text-center py-3">এখনো কোনো কাস্টমার অর্ডার আসেনি।</p>`;
+        return;
+      }
+      list.innerHTML = orders.map(o => `
+        <div class="bg-gray-50 p-2.5 rounded-xl border text-xs space-y-1.5">
+          <div class="flex justify-between items-center gap-1.5">
+            <span class="font-bold text-gray-800">${o.orderId} • ৳${o.total}</span>
+            <div class="flex items-center gap-1.5">
+              <select onchange="updateOrderStatus('${o.orderId}', this.value)" class="text-[11px] border rounded-lg px-2 py-1 bg-white font-semibold">
+                <option value="অর্ডার গৃহীত" ${o.status === 'অর্ডার গৃহীত' ? 'selected' : ''}>অর্ডার গৃহীত</option>
+                <option value="প্যাকিং চলছে" ${o.status === 'প্যাকিং চলছে' ? 'selected' : ''}>প্যাকিং চলছে</option>
+                <option value="ডেলিভারিতে আছে" ${o.status === 'ডেলিভারিতে আছে' ? 'selected' : ''}>ডেলিভারিতে আছে</option>
+                <option value="সম্পন্ন" ${o.status === 'সম্পন্ন' ? 'selected' : ''}>সম্পন্ন</option>
+              </select>
+              <button type="button" onclick="deleteOrder('${o.orderId}')" title="অর্ডার ডিলিট করুন" class="bg-red-100 text-red-600 px-2 py-1 rounded-lg font-bold active:scale-95">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </div>
+          </div>
+          <p class="text-[11px] text-gray-600">${o.customer} (${o.phone}) - ${o.address}</p>
+        </div>
+      `).join('');
+    }
+
+    // ১০. সব ব্রাউজারের জন্য PWA ম্যানিফেস্ট, সার্ভিস ওয়ার্কার ও স্মার্ট ইনস্টল হ্যান্ডলার
+    const appIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#f85606"/><path fill="#ffffff" d="M160 176h192l24 224H136l24-224zm96-64c-35.3 0-64 28.7-64 64h32c0-17.7 14.3-32 32-32s32 14.3 32 32h32c0-35.3-28.7-64-64-64z"/></svg>`;
+    const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(appIconSvg);
+
+    const manifestData = {
+      name: "নভোবাজার - স্মার্ট অনলাইন শপিং অ্যাপ",
+      short_name: "নভোবাজার",
+      start_url: location.href,
+      display: "standalone",
+      background_color: "#ffffff",
+      theme_color: "#f85606",
+      icons: [{ src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }]
+    };
+    const manifestBlob = new Blob([JSON.stringify(manifestData)], { type: 'application/manifest+json' });
+    document.getElementById('pwa-manifest').setAttribute('href', URL.createObjectURL(manifestBlob));
+
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      const swCode = `
+        self.addEventListener('install', (e) => self.skipWaiting());
+        self.addEventListener('activate', (e) => e.waitUntil(clients.claim()));
+        self.addEventListener('fetch', (e) => {
+          e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+        });
+      `;
+      const swBlob = new Blob([swCode], { type: 'application/javascript' });
+      navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+    }
+
+    let deferredPrompt;
+    const installBtn = document.getElementById('installAppBtn');
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (installBtn) installBtn.classList.remove('hidden');
+    });
+
+    function isInAppBrowser() {
+      const ua = navigator.userAgent || "";
+      return /FBAN|FBAV|Instagram|WhatsApp|Line|Telegram|Twitter/i.test(ua);
+    }
+
+    function openInSystemBrowser() {
+      const currentUrl = location.href;
+      if (/android/i.test(navigator.userAgent)) {
+        const intentUrl = `intent://${currentUrl.replace(/^https?:\/\//, '')}#Intent;scheme=https;end`;
+        location.href = intentUrl;
+      } else {
+        window.open(currentUrl, '_blank', 'noopener,noreferrer');
+      }
+    }
+
+    function closeInstallHelpModal() {
+      document.getElementById('installHelpModal').classList.add('hidden');
+    }
+
+    async function triggerInstallApp() {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const choice = await deferredPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          showToast("অ্যাপটি সফলভাবে ইনস্টল হচ্ছে!");
+        }
+        deferredPrompt = null;
+        return;
+      }
+
+      const modal = document.getElementById('installHelpModal');
+      const desc = document.getElementById('installHelpDesc');
+      const extBox = document.getElementById('externalBrowserAction');
+      const ua = navigator.userAgent || "";
+
+      if (isInAppBrowser()) {
+        desc.textContent = "আপনি বর্তমানে একটি ইন-অ্যাপ ব্রাউজারে আছেন। পূর্ণাঙ্গ অ্যাপ ইনস্টল করতে নিচের বাটনে চাপ দিয়ে ডিফল্ট ব্রাউজারে খুলুন বা মেনু থেকে 'Open in Browser' সিলেক্ট করুন।";
+        extBox.classList.remove('hidden');
+      } else if (/iPhone|iPad|iPod/i.test(ua)) {
+        extBox.classList.add('hidden');
+        desc.textContent = "iPhone বা iPad-এ অ্যাপ হিসেবে যুক্ত করতে ব্রাউজারের Share (শেয়ার) আইকনে চাপুন এবং 'Add to Home Screen' সিলেক্ট করুন।";
+      } else {
+        extBox.classList.add('hidden');
+        desc.textContent = "যেকোনো ব্রাউজার (Chrome, Edge, Firefox, Opera, Samsung Internet) থেকে মেনু (☰ বা ⋮) খুলে 'Install app' বা 'Add to Home screen' চাপলেই অ্যাপটি ফোনে যুক্ত হয়ে যাবে।";
+      }
+      modal.classList.remove('hidden');
+    }
+
+    window.addEventListener('appinstalled', () => {
+      deferredPrompt = null;
+      showToast("অভিনন্দন! অ্যাপটি আপনার ফোনে ইনস্টল হয়েছে।");
+    });
+
+    // অ্যাপ চালু হলে ইনিশিয়ালাইজ করা
+    renderCategories();
+    renderProducts();
+    updateCartBadge();
+    renderSupportContact();
+    updateCloudBadge(false);
+
+    async function initCloudStore(isManualRetry = false) {
+      try {
+        const firebaseConfig = getActiveFirebaseConfig();
+        if (!firebaseConfig || !window.__firebaseSDK) {
+          updateCloudBadge(false);
+          return;
+        }
+        const { initializeApp, getAuth, signInAnonymously, signInWithCustomToken, getFirestore, onSnapshot, setDoc } = window.__firebaseSDK;
+        const appName = isManualRetry ? `novobazar-${Date.now()}` : 'novobazar-default';
+        const app = initializeApp(firebaseConfig, appName);
+        cloudAuth = getAuth(app);
+        cloudDb = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(cloudAuth, __initial_auth_token);
+        } else {
+          await signInAnonymously(cloudAuth);
+        }
+        cloudUser = cloudAuth.currentUser;
+        if (!cloudUser) {
+          updateCloudBadge(false);
+          return;
+        }
+        updateCloudBadge(true);
+
+        if (orders.length > 0) {
+          await setDoc(getPublicDocRef('orders', 'all_orders'), { items: orders, updatedAt: Date.now() });
+        }
+
+        onSnapshot(getPublicColRef('orders'), (snap) => {
+          snap.forEach((d) => {
+            if (d.id === 'all_orders' && Array.isArray(d.data().items)) {
+              orders = d.data().items;
+              localStorage.setItem('daraz_app_orders', JSON.stringify(orders));
+              renderOrders();
+              renderAdminOrders();
+              renderWishlist();
+            }
+          });
+        }, (err) => console.error("Orders listener error:", err));
+
+        onSnapshot(getPublicColRef('products'), (snap) => {
+          snap.forEach((d) => {
+            if (d.id === 'catalog' && Array.isArray(d.data().items) && d.data().items.length > 0) {
+              products = d.data().items;
+              localStorage.setItem('daraz_app_products', JSON.stringify(products));
+              renderProducts();
+              renderAdminProducts();
+            }
+          });
+        }, (err) => console.error("Products listener error:", err));
+
+        onSnapshot(getPublicColRef('store_meta'), (snap) => {
+          snap.forEach((d) => {
+            if (d.id === 'contact') {
+              const data = d.data();
+              supportContact = {
+                phone: data.phone || defaultContact.phone,
+                whatsapp: data.whatsapp || defaultContact.whatsapp,
+                email: data.email || defaultContact.email
+              };
+              localStorage.setItem('daraz_app_contact', JSON.stringify(supportContact));
+              renderSupportContact();
+            }
+          });
+        }, (err) => console.error("Contact listener error:", err));
+
+        onSnapshot(getPublicColRef('admins'), (snap) => {
+          snap.forEach((d) => {
+            if (d.id === 'admin_list' && Array.isArray(d.data().items)) {
+              admins = d.data().items;
+              localStorage.setItem('daraz_app_admins', JSON.stringify(admins));
+              renderAdminList();
+            }
+          });
+        }, (err) => console.error("Admins listener error:", err));
+      } catch (e) {
+        console.error("Cloud initialization failed:", e);
+      }
+    }
+
+    initCloudStore();
+  </script>
+</body>
+</html>
